@@ -1,0 +1,19 @@
+{
+  "ConnectionStrings": {
+    "ConnectedDb": "Data Source=tcp:127.0.0.1,1433;Initial Catalog=SanBongBTL;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;"
+  },
+  "JWT": {
+    "Secret": "REPLACE_WITH_YOUR_OWN_32_CHARS_SECRET_KEY",
+    "ExpireHours": 24
+  },
+  "Gemini": {
+    "ApiKey": ""
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}

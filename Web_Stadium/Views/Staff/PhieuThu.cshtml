@@ -1,0 +1,122 @@
+@model Web_Stadium.EFCore.DatSan
+@{
+    ViewData["Title"] = "Phiếu thu";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var tongDV = Model.DatSanDichVus?.Sum(x => (x.DichVu?.Gia ?? 0) * x.SoLuong) ?? 0;
+    var tongTienSan = Model.KhungGio?.Gia ?? 0;
+    var tongTatCa = tongTienSan + tongDV;
+    var thuThem = tongTatCa - Model.TienCoc;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/staff.css" asp-append-version="true" />
+    <style>
+        /* Phiếu thu — design giản dị, in được */
+        .receipt-wrap { max-width: 480px; margin: 30px auto; }
+        .receipt-paper {
+            background:#fff; color:#222; padding:30px 28px;
+            border-radius:8px; box-shadow:0 8px 30px rgba(0,0,0,.3);
+            font-family:'Courier New', 'Consolas', monospace;
+        }
+        .receipt-head { text-align:center; border-bottom:2px dashed #444; padding-bottom:14px; margin-bottom:14px; }
+        .receipt-brand { font-size:1.6rem; font-weight:800; letter-spacing:2px; }
+        .receipt-sub { font-size:11px; color:#666; margin-top:4px; }
+        .receipt-title { font-size:1.1rem; font-weight:700; margin-top:14px; letter-spacing:3px; }
+        .rrow { display:flex; justify-content:space-between; padding:4px 0; font-size:13px; }
+        .rrow.bold { font-weight:700; }
+        .rrow.total { font-size:1.15rem; font-weight:800; padding-top:8px; border-top:1px solid #444; margin-top:6px; }
+        .rrow.cash { color:#198754; font-size:1.05rem; font-weight:700; }
+        .receipt-section { border-bottom:1px dashed #999; padding:10px 0; }
+        .receipt-meta { font-size:12px; color:#444; margin-top:6px; }
+        .receipt-foot {
+            text-align:center; margin-top:18px; padding-top:14px;
+            border-top:2px dashed #444; font-size:12px; color:#555;
+        }
+        .receipt-actions { display:flex; gap:10px; justify-content:center; margin-top:16px; flex-wrap:wrap; }
+
+        /* In ấn — ẩn nav/foot, chỉ in nội dung phiếu */
+        @@media print {
+            body * { visibility: hidden !important; }
+            .receipt-wrap, .receipt-wrap * { visibility: visible !important; }
+            .receipt-wrap { position: absolute; left: 0; top: 0; width: 100%; margin: 0; }
+            .receipt-paper { box-shadow: none; border-radius: 0; }
+            .receipt-actions, .staff-topnav, header, footer { display: none !important; }
+        }
+    </style>
+}
+
+<div class="staff-topnav">
+    <div class="container">
+        <a href="/Staff" class="staff-nav-item">📋 Ca trực</a>
+        <a href="/Staff/PhieuThu/@Model.Id" class="staff-nav-item active">🧾 Phiếu thu</a>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="container mt-3">
+        <div class="alert alert-success alert-dismissible fade show">✅ @TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    </div>
+}
+
+<div class="receipt-wrap">
+    <div class="receipt-paper">
+        <div class="receipt-head">
+            <div class="receipt-brand">⚽ PITCHHUB</div>
+            <div class="receipt-sub">@Model.KhungGio?.SanBong?.TenSan</div>
+            <div class="receipt-sub">@Model.KhungGio?.SanBong?.DiaChi</div>
+            <div class="receipt-title">PHIẾU THU</div>
+        </div>
+
+        <div class="receipt-section">
+            <div class="rrow"><span>Mã đơn:</span><strong>@Model.MaXacNhan</strong></div>
+            <div class="rrow"><span>Ngày:</span><span>@Model.NgayThiDau.ToString("dd/MM/yyyy")</span></div>
+            <div class="rrow"><span>Khung giờ:</span><span>@Model.KhungGio?.GioBatDau.ToString(@"HH\:mm") – @Model.KhungGio?.GioKetThuc.ToString(@"HH\:mm")</span></div>
+            <div class="rrow"><span>Khách hàng:</span><span>@Model.User?.HoTen</span></div>
+            @if (!string.IsNullOrEmpty(Model.User?.SoDienThoai))
+            {
+                <div class="rrow"><span>SĐT:</span><span>@Model.User.SoDienThoai</span></div>
+            }
+        </div>
+
+        <div class="receipt-section">
+            <div class="rrow bold"><span>📋 CHI TIẾT</span><span></span></div>
+            <div class="rrow">
+                <span>Tiền sân</span>
+                <span>@tongTienSan.ToString("N0") đ</span>
+            </div>
+            @if (Model.DatSanDichVus?.Any() == true)
+            {
+                @foreach (var dv in Model.DatSanDichVus)
+                {
+                    <div class="rrow">
+                        <span>· @dv.DichVu?.TenDichVu × @dv.SoLuong</span>
+                        <span>@(((dv.DichVu?.Gia ?? 0) * dv.SoLuong).ToString("N0")) đ</span>
+                    </div>
+                }
+                <div class="rrow"><span>Tổng dịch vụ</span><span>@tongDV.ToString("N0") đ</span></div>
+            }
+            <div class="rrow total"><span>TỔNG TIỀN</span><span>@tongTatCa.ToString("N0") đ</span></div>
+            <div class="rrow"><span>Đã đặt cọc online</span><span>−@Model.TienCoc.ToString("N0") đ</span></div>
+            <div class="rrow cash"><span>ĐÃ THU TẠI QUẦY</span><span>@thuThem.ToString("N0") đ</span></div>
+        </div>
+
+        <div class="receipt-foot">
+            Cảm ơn quý khách đã sử dụng dịch vụ!<br />
+            @if (Model.StaffCheckOut != null)
+            {
+                <span>Thu ngân: <strong>@Model.StaffCheckOut.HoTen</strong></span><br />
+            }
+            <span>In lúc @DateTime.Now.ToString("HH:mm dd/MM/yyyy")</span>
+        </div>
+    </div>
+
+    <div class="receipt-actions">
+        <button type="button" class="pill pill-checkin" onclick="window.print()" style="padding:10px 22px">
+            <span class="ico">🖨️</span><span>In phiếu</span>
+        </button>
+        <a href="/Staff" class="pill pill-secondary" style="padding:10px 22px">
+            <span class="ico">←</span><span>Về Dashboard</span>
+        </a>
+    </div>
+</div>

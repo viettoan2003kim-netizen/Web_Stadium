@@ -1,0 +1,239 @@
+@model List<Web_Stadium.EFCore.AuditLog>
+@{
+    ViewData["Title"] = "Nhật ký hậu kiểm";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+
+    // Mapping mã hành động → nhãn hiển thị tiếng Việt + icon + màu
+    var actionMeta = new Dictionary<string, (string Label, string Icon, string Css)>
+    {
+        ["CheckIn"]         = ("Check-in khách",     "bi-box-arrow-in-right", "bg-success-subtle text-success border-success-subtle"),
+        ["CheckOut"]        = ("Check-out & thu tiền","bi-cash-coin",          "bg-primary-subtle text-primary border-primary-subtle"),
+        ["ThemDichVuPOS"]   = ("Bán dịch vụ POS",    "bi-bag-plus",           "bg-info-subtle text-info border-info-subtle"),
+        ["BaoSuCo"]         = ("Báo cáo sự cố",      "bi-exclamation-triangle","bg-warning-subtle text-warning border-warning-subtle"),
+        ["PheDuyetSan"]     = ("Phê duyệt sân",      "bi-check2-circle",      "bg-success-subtle text-success border-success-subtle"),
+        ["TuChoiSan"]       = ("Từ chối sân",        "bi-x-circle",           "bg-danger-subtle text-danger border-danger-subtle"),
+        ["KichHoatOwner"]   = ("Kích hoạt Owner",    "bi-stars",              "bg-success-subtle text-success border-success-subtle"),
+        ["KhoaTaiKhoan"]    = ("Khóa tài khoản",     "bi-lock-fill",          "bg-danger-subtle text-danger border-danger-subtle"),
+        ["MoKhoaTaiKhoan"]  = ("Mở khóa tài khoản",  "bi-unlock-fill",        "bg-success-subtle text-success border-success-subtle"),
+        ["HoanCoc"]         = ("Hoàn cọc khiếu nại", "bi-arrow-counterclockwise","bg-info-subtle text-info border-info-subtle"),
+    };
+
+    (string Label, string Icon, string Css) GetMeta(string code)
+    {
+        return actionMeta.TryGetValue(code, out var m) ? m : (code, "bi-activity", "bg-secondary-subtle text-secondary border-secondary-subtle");
+    }
+}
+
+<div style="background:var(--bg2);padding:100px 0 40px;border-bottom:1px solid var(--border)">
+    <div class="container">
+        <div class="section-label">Admin — Franchise</div>
+        <h1 style="font-style:italic;line-height:0.9">QUẢN LÝ<br><span class="text-green">NHẬT KÝ HẬU KIỂM</span></h1>
+    </div>
+</div>
+
+<div style="background:var(--bg3);border-bottom:1px solid var(--border);padding:12px 0;position:sticky;top:0;z-index:100">
+    <div class="container d-flex gap-2 flex-wrap justify-content-center align-items-center">
+        <a href="/Admin" class="btn btn-outline-green rounded-pill">📊 Tổng quan</a>
+        <a href="/Admin/DuyetSan" class="btn btn-outline-warning rounded-pill">🏟️ Duyệt sân</a>
+        <a href="/Admin/QuanLyUser" class="btn btn-outline-info rounded-pill">👥 Tài khoản</a>
+        <a href="/Admin/MasterData" class="btn btn-outline-green rounded-pill">🗂️ Master Data</a>
+        <a href="/Admin/KhieuNai" class="btn btn-outline-warning rounded-pill">⚠️ Khiếu nại</a>
+        <a href="/Admin/BaoCao" class="btn btn-outline-secondary rounded-pill">📈 Báo cáo</a>
+        <a href="/Admin/AuditLog" class="btn btn-outline-secondary rounded-pill">🛡️ Nhật ký</a>
+        <a href="/Admin/TatCaHopDong" class="btn btn-outline-primary rounded-pill">📑 Hợp đồng</a>
+    </div>
+</div>
+
+<style>
+    .audit-card { border:1px solid var(--border); border-radius:14px; overflow:hidden; background:var(--bg2); }
+    .audit-toolbar { background:var(--bg3); padding:18px 20px; border-bottom:1px solid var(--border); }
+    .audit-table { width:100%; border-collapse:separate; border-spacing:0; }
+    .audit-table thead th {
+        font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase;
+        color:var(--text-muted, #94a3b8); padding:14px 16px; border-bottom:1px solid var(--border);
+        background:var(--bg3); position:sticky; top:60px;
+    }
+    .audit-table tbody tr { transition:background .15s; }
+    .audit-table tbody tr:hover { background:var(--bg3); }
+    .audit-table td { padding:14px 16px; border-bottom:1px solid var(--border); vertical-align:middle; }
+    .audit-table tbody tr:last-child td { border-bottom:none; }
+    .actor-cell { display:flex; align-items:center; gap:10px; }
+    .actor-avatar {
+        width:38px; height:38px; border-radius:50%; flex-shrink:0;
+        display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;
+        color:#fff; text-transform:uppercase;
+    }
+    .actor-avatar.r-Admin  { background:linear-gradient(135deg,#ef4444,#b91c1c); }
+    .actor-avatar.r-Owner  { background:linear-gradient(135deg,#3b82f6,#1d4ed8); }
+    .actor-avatar.r-Staff  { background:linear-gradient(135deg,#f59e0b,#b45309); }
+    .actor-avatar.r-User   { background:linear-gradient(135deg,#64748b,#334155); }
+    .actor-name  { font-weight:600; font-size:14px; line-height:1.2; }
+    .actor-email { font-size:11.5px; color:var(--text-muted, #94a3b8); }
+    .role-chip {
+        display:inline-flex; align-items:center; gap:4px; padding:2px 10px;
+        border-radius:12px; font-size:10.5px; font-weight:700; letter-spacing:.5px;
+    }
+    .role-chip.Admin { background:rgba(239,68,68,.15); color:#ef4444; }
+    .role-chip.Owner { background:rgba(59,130,246,.15); color:#3b82f6; }
+    .role-chip.Staff { background:rgba(245,158,11,.15); color:#f59e0b; }
+    .role-chip.User  { background:rgba(100,116,139,.15); color:#64748b; }
+    .action-chip {
+        display:inline-flex; align-items:center; gap:6px; padding:5px 12px;
+        border-radius:10px; font-size:12.5px; font-weight:600; border:1px solid;
+    }
+    .target-chip {
+        display:inline-flex; align-items:center; gap:4px; padding:3px 9px;
+        border-radius:8px; font-size:11.5px; font-weight:500;
+        background:var(--bg3); border:1px solid var(--border); font-family: ui-monospace, monospace;
+    }
+    .mota-cell { max-width:420px; font-size:13px; color:var(--text); }
+    .ip-cell { font-family: ui-monospace, monospace; font-size:11.5px; color:var(--text-muted, #94a3b8); }
+    .time-cell { font-family: ui-monospace, monospace; font-size:12px; line-height:1.3; }
+    .time-cell .time-date { color:var(--text-muted, #94a3b8); }
+    .time-cell .time-clock { color:var(--text); font-weight:600; }
+    .filter-group label { font-size:10.5px; font-weight:700; letter-spacing:.8px;
+        text-transform:uppercase; color:var(--text-muted, #94a3b8); margin-bottom:4px; }
+    .filter-group .form-select, .filter-group .form-control { min-height:42px; }
+    .stat-pill {
+        display:inline-flex; align-items:center; gap:8px;
+        padding:6px 14px; border-radius:999px; background:var(--bg3); border:1px solid var(--border);
+        font-size:13px;
+    }
+    .stat-pill strong { color:var(--green, #16a34a); font-size:15px; }
+    .empty-state { padding:60px 20px; text-align:center; }
+    .empty-state-icon {
+        width:72px; height:72px; margin:0 auto 16px; border-radius:50%;
+        background:var(--bg3); display:flex; align-items:center; justify-content:center; font-size:32px;
+    }
+</style>
+
+<div class="container py-4">
+
+    <div class="audit-card mb-4">
+        <div class="audit-toolbar">
+            <form method="get" class="d-flex gap-3 flex-wrap align-items-end">
+                <div class="filter-group">
+                    <label>Loại hành động</label>
+                    <select name="hanhDong" class="form-select form-select-sm" style="min-width:200px">
+                        <option value="">— Tất cả hành động —</option>
+                        @foreach (var h in ViewBag.DanhSachHanhDong as List<string>)
+                        {
+                            var meta = GetMeta(h);
+                            <option value="@h" selected="@(ViewBag.HanhDong == h)">@meta.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Từ ngày</label>
+                    <input type="date" name="tuNgay" class="form-control form-control-sm" value="@ViewBag.TuNgay" />
+                </div>
+                <div class="filter-group">
+                    <label>Đến ngày</label>
+                    <input type="date" name="denNgay" class="form-control form-control-sm" value="@ViewBag.DenNgay" />
+                </div>
+                <div class="filter-group">
+                    <button type="submit" class="btn btn-success btn-sm px-4">
+                        <i class="bi bi-funnel-fill me-1"></i>Lọc
+                    </button>
+                    <a href="/Admin/AuditLog" class="btn btn-outline-secondary btn-sm ms-1">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </a>
+                </div>
+                <div class="ms-auto filter-group">
+                    <span class="stat-pill">
+                        <i class="bi bi-database"></i>
+                        Tổng: <strong>@ViewBag.TongSo</strong> bản ghi
+                    </span>
+                </div>
+            </form>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="empty-state">
+                <div class="empty-state-icon">🛡️</div>
+                <h5 class="mb-2">Chưa có nhật ký hành động nào</h5>
+                <p class="text-muted mb-0" style="font-size:13.5px">
+                    Khi Admin, Owner hoặc Staff thực hiện thao tác nhạy cảm trên hệ thống,<br/>
+                    nhật ký sẽ tự động xuất hiện tại đây phục vụ hậu kiểm và truy vết.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="audit-table">
+                    <thead>
+                        <tr>
+                            <th style="width:130px">Thời gian</th>
+                            <th>Người thực hiện</th>
+                            <th style="width:90px">Vai trò</th>
+                            <th>Hành động</th>
+                            <th>Đối tượng</th>
+                            <th>Mô tả</th>
+                            <th style="width:130px">Địa chỉ IP</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var log in Model)
+                        {
+                            var meta = GetMeta(log.HanhDong);
+                            var initials = string.IsNullOrEmpty(log.User?.HoTen) ? "?" :
+                                string.Join("", log.User.HoTen.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                                    .TakeLast(2).Select(w => w[0]));
+                            <tr>
+                                <td>
+                                    <div class="time-cell">
+                                        <div class="time-clock">@log.ThoiGian.ToString("HH:mm:ss")</div>
+                                        <div class="time-date">@log.ThoiGian.ToString("dd/MM/yyyy")</div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="actor-cell">
+                                        <div class="actor-avatar r-@log.VaiTro">@initials</div>
+                                        <div>
+                                            <div class="actor-name">@(log.User?.HoTen ?? "—")</div>
+                                            <div class="actor-email">@log.User?.Email</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="role-chip @log.VaiTro">@log.VaiTro</span>
+                                </td>
+                                <td>
+                                    <span class="action-chip @meta.Css">
+                                        <i class="bi @meta.Icon"></i>@meta.Label
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="target-chip">
+                                        <i class="bi bi-link-45deg"></i>@log.DoiTuong #@log.DoiTuongId
+                                    </span>
+                                </td>
+                                <td class="mota-cell">@log.MoTa</td>
+                                <td class="ip-cell">@(log.IpAddress ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if ((int)ViewBag.TongTrang > 1)
+    {
+        <nav>
+            <ul class="pagination pagination-sm justify-content-center">
+                @for (int i = 1; i <= (int)ViewBag.TongTrang; i++)
+                {
+                    <li class="page-item @(i == (int)ViewBag.Trang ? "active" : "")">
+                        <a class="page-link"
+                           href="/Admin/AuditLog?trang=@i&hanhDong=@ViewBag.HanhDong&tuNgay=@ViewBag.TuNgay&denNgay=@ViewBag.DenNgay">
+                            @i
+                        </a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+</div>

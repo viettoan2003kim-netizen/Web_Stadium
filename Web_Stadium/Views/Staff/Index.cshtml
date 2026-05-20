@@ -1,0 +1,347 @@
+﻿@model List<Web_Stadium.EFCore.DatSan>
+@{
+    ViewData["Title"] = "Dashboard Ca Trực";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var dangDien = ViewBag.DangDien as List<Web_Stadium.EFCore.DatSan> ?? new();
+    var quaGio = ViewBag.QuaGio as List<Web_Stadium.EFCore.DatSan> ?? new();
+    var sapDen = ViewBag.SapDen as List<Web_Stadium.EFCore.DatSan> ?? new();
+    var hoanThanh = ViewBag.HoanThanh as List<Web_Stadium.EFCore.DatSan> ?? new();
+    var danhSachSan = ViewBag.DanhSachSan as List<Web_Stadium.EFCore.SanBong> ?? new();
+    var now = (DateTime)(ViewBag.Now ?? DateTime.Now);
+
+    string TreBaoLau(Web_Stadium.EFCore.DatSan d)
+    {
+        var t = d.KhungGio?.GioBatDau ?? TimeOnly.MinValue;
+        var gioBatDau = d.NgayThiDau.Date.Add(t.ToTimeSpan());
+        var tre = now - gioBatDau;
+        if (tre.TotalHours >= 1) return $"{(int)tre.TotalHours} tiếng {tre.Minutes} phút";
+        return $"{(int)tre.TotalMinutes} phút";
+    }
+
+    // Đánh số đơn toàn cục để Voice Command map "đơn số N"
+    int _voiceStt = 0;
+    int NextStt() => ++_voiceStt;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/staff.css" asp-append-version="true" />
+}
+
+<div style="background:var(--bg2);padding:100px 0 36px;border-bottom:1px solid var(--border)">
+    <div class="container d-flex justify-content-between align-items-end">
+        <div>
+            <div class="section-label">Nhân viên trực sân</div>
+            <h1 style="font-style:italic;line-height:0.9;margin:0">
+                CA TRỰC<br><span class="text-green">@now.ToString("dd/MM/yyyy")</span>
+            </h1>
+        </div>
+        <div style="text-align:right;font-family:var(--ff-h);font-size:2rem;color:var(--green)" id="dongHo">
+            @now.ToString("HH:mm")
+        </div>
+    </div>
+</div>
+
+<!-- MENU STAFF — thống nhất sang pill -->
+<div class="staff-topnav">
+    <div class="container">
+        <a href="/Staff" class="staff-nav-item active">📋 Ca trực</a>
+        <a href="/Staff/CheckIn" class="staff-nav-item">✅ Check-in</a>
+        <a href="/Staff/SuCo" class="staff-nav-item">⚠️ Báo sự cố</a>
+        <a href="/Staff/ChotCa" class="staff-nav-item">💰 Chốt ca</a>
+    </div>
+</div>
+
+<div class="container py-4">
+
+    @{
+        var chotCaHomNay = ViewBag.ChotCaHomNay as Web_Stadium.EFCore.ChotCa;
+    }
+    @if (chotCaHomNay != null)
+    {
+        var clColor = chotCaHomNay.ChenhLech == 0 ? "var(--green)"
+                    : chotCaHomNay.ChenhLech > 0 ? "#ffc107" : "#dc3545";
+        var clText  = chotCaHomNay.ChenhLech == 0 ? "khớp hoàn toàn"
+                    : chotCaHomNay.ChenhLech > 0 ? $"thừa {chotCaHomNay.ChenhLech:N0}đ" : $"thiếu {Math.Abs(chotCaHomNay.ChenhLech):N0}đ";
+
+        <div class="ca-closed-banner">
+            <div class="ca-closed-icon">✅</div>
+            <div class="ca-closed-text">
+                <div class="ca-closed-title">CA TRƯỚC ĐÃ ĐƯỢC CHỐT</div>
+                <div class="ca-closed-sub">
+                    Lần chốt gần nhất: <strong>@chotCaHomNay.ThoiGianChot.ToString("HH:mm")</strong>
+                    — @chotCaHomNay.SoDonHoanThanh đơn, doanh thu
+                    <strong style="color:var(--green)">@chotCaHomNay.DoanhThuCa.ToString("N0")đ</strong>
+                    — <strong style="color:@clColor">@clText</strong>
+                </div>
+                <div class="ca-closed-hint">
+                    💡 Bạn có thể <strong>tiếp tục nhận khách</strong>. Khi check-out đơn mới,
+                    hệ thống tự động cộng dồn để chốt ca tiếp theo (ca chiều/tối).
+                </div>
+            </div>
+            <a href="/Staff/ChotCa" class="pill pill-checkout">
+                <span class="ico">📊</span><span>Chốt ca tiếp</span>
+            </a>
+        </div>
+
+        <style>
+            .ca-closed-banner {
+                display:flex; align-items:center; gap:16px;
+                padding:16px 20px; margin-bottom:20px;
+                background:linear-gradient(135deg, rgba(40,167,69,.12), rgba(40,167,69,.03));
+                border:1px solid var(--green); border-left:4px solid var(--green);
+                border-radius:10px;
+            }
+            .ca-closed-icon { font-size:2rem; flex-shrink:0; }
+            .ca-closed-text { flex:1; }
+            .ca-closed-title { font-size:13px; font-weight:700; letter-spacing:1.2px; color:var(--green); }
+            .ca-closed-sub { font-size:13px; color:var(--ink); margin-top:4px; }
+            .ca-closed-hint { font-size:12px; color:var(--muted); margin-top:6px; font-style:italic; }
+        </style>
+    }
+
+    <!-- KPI nhanh -->
+    <div class="row g-3 mb-4">
+        <div class="col">
+            <div class="staff-kpi @(quaGio.Any() ? "kpi-quagio-pulse" : "")"
+                 style="border-color:@(quaGio.Any() ? "#dc3545" : "var(--border)")">
+                <div class="num" style="color:@(quaGio.Any() ? "#dc3545" : "var(--muted2)")">@quaGio.Count</div>
+                <div class="lbl">@(quaGio.Any() ? "⚠️ Quá giờ" : "Quá giờ")</div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="staff-kpi" style="border-color:#8E44AD">
+                <div class="num" style="color:#8E44AD">@dangDien.Count</div>
+                <div class="lbl">Đang sử dụng</div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="staff-kpi" style="border-color:var(--green)">
+                <div class="num" style="color:var(--green)">@sapDen.Count</div>
+                <div class="lbl">Sắp đến</div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="staff-kpi">
+                <div class="num" style="color:var(--muted2)">@hoanThanh.Count</div>
+                <div class="lbl">Đã xong</div>
+            </div>
+        </div>
+    </div>
+
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">✅ @TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">❌ @TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    }
+
+    <!-- ⚠️ QUÁ GIỜ — đơn DaXacNhan nhưng đã trễ check-in trên 15 phút -->
+    @if (quaGio.Any())
+    {
+        <div style="margin-bottom:28px">
+            <div class="sec-head" style="color:#dc3545">🚨 KHÁCH TRỄ — CẦN XỬ LÝ NGAY (@quaGio.Count)</div>
+            @foreach (var don in quaGio)
+            {
+                var stt = NextStt();
+                <div class="staff-card sc-quagio"
+                     data-stt="@stt" data-don-id="@don.Id"
+                     data-khach="@don.User?.HoTen" data-ma="@don.MaXacNhan">
+                    <div class="sc-info">
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                            <span class="sc-stt">#@stt</span>
+                            <strong class="sc-title">@don.KhungGio?.SanBong?.TenSan</strong>
+                            <span class="sc-time">@don.KhungGio?.GioBatDau.ToString(@"HH\:mm") – @don.KhungGio?.GioKetThuc.ToString(@"HH\:mm")</span>
+                            <span class="qg-badge">⏰ Trễ @TreBaoLau(don)</span>
+                        </div>
+                        <div class="sc-meta">
+                            @don.User?.HoTen
+                            @if (!string.IsNullOrEmpty(don.User?.SoDienThoai))
+                            {
+                                <span class="sc-phone"> — 📞 <a href="tel:@don.User.SoDienThoai" style="color:#dc3545">@don.User.SoDienThoai</a></span>
+                            }
+                            — <code style="color:#dc3545">@don.MaXacNhan</code>
+                            — Cọc: <span class="sc-mcode">@don.TienCoc.ToString("N0")đ</span>
+                        </div>
+                    </div>
+                    <div class="pill-group">
+                        @if (!string.IsNullOrEmpty(don.User?.SoDienThoai))
+                        {
+                            <a class="pill pill-call" data-action="call" href="tel:@don.User.SoDienThoai" title="Gọi @don.User.SoDienThoai">
+                                <span class="ico">📞</span><span>Gọi</span>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="pill pill-call disabled" title="Khách không có SĐT">
+                                <span class="ico">📞</span><span>Gọi</span>
+                            </span>
+                        }
+                        <form method="post" action="/Staff/ThucHienCheckIn" class="pill-form"
+                              onsubmit="return confirm('Khách @don.User?.HoTen đến muộn — re-check nếu sân còn trống?')">
+                            <input type="hidden" name="datSanId" value="@don.Id" />
+                            <button type="submit" class="pill pill-recheck" data-action="recheck" title="Khách đến muộn — vẫn chấp nhận check-in">
+                                <span class="ico">🔄</span><span>Re-check</span>
+                            </button>
+                        </form>
+                        <form method="post" action="/Staff/GhiNhanSuCo" class="pill-form"
+                              onsubmit="return confirm('Đánh dấu NO-SHOW cho đơn @don.MaXacNhan? Đơn sẽ chuyển sang Đã huỷ.')">
+                            <input type="hidden" name="datSanId" value="@don.Id" />
+                            <input type="hidden" name="loaiSuCo" value="NoShow" />
+                            <input type="hidden" name="ghiChu" value="Khách không đến — xác nhận từ dashboard" />
+                            <button type="submit" class="pill pill-noshow" data-action="noshow" title="Đánh dấu khách vắng">
+                                <span class="ico">❌</span><span>No-show</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- 🟣 ĐANG SỬ DỤNG -->
+    @if (dangDien.Any())
+    {
+        <div style="margin-bottom:28px">
+            <div class="sec-head" style="color:#8E44AD">🟣 ĐANG SỬ DỤNG (@dangDien.Count)</div>
+            @foreach (var don in dangDien)
+            {
+                var stt = NextStt();
+                <div class="staff-card sc-dangdung"
+                     data-stt="@stt" data-don-id="@don.Id"
+                     data-khach="@don.User?.HoTen" data-ma="@don.MaXacNhan">
+                    <div class="sc-info">
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                            <span class="sc-stt">#@stt</span>
+                            <strong class="sc-title">@don.KhungGio?.SanBong?.TenSan</strong>
+                            <span class="sc-time">@don.KhungGio?.GioBatDau.ToString(@"HH\:mm") – @don.KhungGio?.GioKetThuc.ToString(@"HH\:mm")</span>
+                            <span class="sc-status dangdung">Đang đá</span>
+                        </div>
+                        <div class="sc-meta">
+                            @don.User?.HoTen
+                            @if (!string.IsNullOrEmpty(don.User?.SoDienThoai))
+                            {
+                                <span> — 📞 @don.User.SoDienThoai</span>
+                            }
+                            — <code class="sc-mcode">@don.MaXacNhan</code>
+                            — Cọc: <span class="sc-mcode">@don.TienCoc.ToString("N0")đ</span>
+                        </div>
+                    </div>
+                    <div class="pill-group">
+                        <a href="/Staff/POS/@don.Id" class="pill pill-pos" data-action="pos" title="Thêm dịch vụ tại quầy">
+                            <span class="ico">🛒</span><span>POS</span>
+                        </a>
+                        <a href="/Staff/CheckOut/@don.Id" class="pill pill-checkout" data-action="checkout" title="Thu tiền và kết thúc">
+                            <span class="ico">✓</span><span>Check-out</span>
+                        </a>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- 🟢 SẮP ĐẾN -->
+    @if (sapDen.Any())
+    {
+        <div style="margin-bottom:28px">
+            <div class="sec-head" style="color:var(--green)">🟢 SẮP ĐẾN HÔM NAY (@sapDen.Count)</div>
+            @foreach (var don in sapDen)
+            {
+                var stt = NextStt();
+                <div class="staff-card sc-sapden"
+                     data-stt="@stt" data-don-id="@don.Id"
+                     data-khach="@don.User?.HoTen" data-ma="@don.MaXacNhan">
+                    <div class="sc-info">
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                            <span class="sc-stt">#@stt</span>
+                            <strong class="sc-title">@don.KhungGio?.SanBong?.TenSan</strong>
+                            <span class="sc-time">@don.KhungGio?.GioBatDau.ToString(@"HH\:mm") – @don.KhungGio?.GioKetThuc.ToString(@"HH\:mm")</span>
+                            <span class="sc-status sapden">Sắp đến</span>
+                        </div>
+                        <div class="sc-meta">
+                            @don.User?.HoTen
+                            @if (!string.IsNullOrEmpty(don.User?.SoDienThoai))
+                            {
+                                <span class="sc-phone"> — 📞 <a href="tel:@don.User.SoDienThoai">@don.User.SoDienThoai</a></span>
+                            }
+                            — <code class="sc-mcode">@don.MaXacNhan</code>
+                            — Cọc: <span class="sc-mcode">@don.TienCoc.ToString("N0")đ</span>
+                        </div>
+                    </div>
+                    <div class="pill-group">
+                        <form method="post" action="/Staff/ThucHienCheckIn" class="pill-form"
+                              onsubmit="return confirm('Check-in cho @don.User?.HoTen?')">
+                            <input type="hidden" name="datSanId" value="@don.Id" />
+                            <button type="submit" class="pill pill-checkin" data-action="checkin" title="Xác nhận khách đến">
+                                <span class="ico">✅</span><span>Check-in</span>
+                            </button>
+                        </form>
+                        <a href="/Staff/SuCo" class="pill pill-warning" title="Báo sự cố cho đơn này">
+                            <span class="ico">⚠️</span><span>Sự cố</span>
+                        </a>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- ✓ ĐÃ HOÀN THÀNH -->
+    @if (hoanThanh.Any())
+    {
+        <div>
+            <div class="sec-head" style="color:var(--muted)">✓ ĐÃ XONG HÔM NAY (@hoanThanh.Count)</div>
+            @foreach (var don in hoanThanh)
+            {
+                var stt = NextStt();
+                <div class="staff-card sc-hoanthanh"
+                     data-stt="@stt" data-don-id="@don.Id"
+                     data-khach="@don.User?.HoTen" data-ma="@don.MaXacNhan">
+                    <div class="sc-info">
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                            <span class="sc-stt">#@stt</span>
+                            <strong class="sc-title">@don.KhungGio?.SanBong?.TenSan</strong>
+                            <span class="sc-time">@don.KhungGio?.GioBatDau.ToString(@"HH\:mm") – @don.KhungGio?.GioKetThuc.ToString(@"HH\:mm")</span>
+                            <span class="sc-status hoanthanh">Hoàn thành</span>
+                        </div>
+                        <div class="sc-meta">
+                            @don.User?.HoTen
+                            — <code class="sc-mcode">@don.MaXacNhan</code>
+                            — Tổng: <span class="sc-mcode">@don.TongTien.ToString("N0")đ</span>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    @if (!Model.Any())
+    {
+        <div style="text-align:center;padding:80px 0;color:var(--muted)">
+            <div style="font-size:3rem;margin-bottom:16px">📋</div>
+            <div style="font-family:var(--ff-h);font-size:1.2rem">Chưa có lịch đặt sân hôm nay</div>
+            <div style="font-size:13px;margin-top:8px">Các sân phụ trách: @string.Join(", ", danhSachSan.Select(s => s.TenSan))</div>
+        </div>
+    }
+
+</div>
+
+@section Scripts {
+    <script>
+        // Đồng hồ realtime
+        function capNhatGio() {
+            var now = new Date();
+            var h = String(now.getHours()).padStart(2,'0');
+            var m = String(now.getMinutes()).padStart(2,'0');
+            var el = document.getElementById('dongHo');
+            if(el) el.textContent = h + ':' + m;
+        }
+        setInterval(capNhatGio, 1000);
+        // Tự reload trang mỗi 2 phút để cập nhật trạng thái
+        setTimeout(() => location.reload(), 120000);
+
+    </script>
+}
+
+@await Html.PartialAsync("_StaffVoice")

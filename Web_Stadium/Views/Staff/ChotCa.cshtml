@@ -1,0 +1,355 @@
+@{
+    ViewData["Title"] = "Đối soát cuối ca";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var tongKet      = ViewBag.TongKet      as Web_Stadium.EFCore.ChotCa;
+    var daChotHomNay = ViewBag.DaChotHomNay as List<Web_Stadium.EFCore.ChotCa> ?? new();
+    var lichSu       = ViewBag.LichSu       as List<Web_Stadium.EFCore.ChotCa> ?? new();
+    var coDeltaMoi   = tongKet!.SoDonHoanThanh > 0 || tongKet.SoDonNoShow > 0
+                        || tongKet.SoDonSuCo > 0 || tongKet.DoanhThuCa > 0;
+    var soDotDaChot  = daChotHomNay.Count;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/staff.css" asp-append-version="true" />
+}
+
+<div style="background:var(--bg2);padding:100px 0 36px;border-bottom:1px solid var(--border)">
+    <div class="container">
+        <div class="section-label">Staff — Đối soát</div>
+        <h1 style="font-style:italic;line-height:0.9">CHỐT CA<br><span class="text-green">@DateTime.Now.ToString("dd/MM/yyyy")</span></h1>
+        <p style="color:var(--muted)">Đối chiếu tiền mặt thực thu với hệ thống — quyết toán cuối ngày</p>
+    </div>
+</div>
+
+<div class="staff-topnav">
+    <div class="container">
+        <a href="/Staff" class="staff-nav-item">📋 Ca trực</a>
+        <a href="/Staff/CheckIn" class="staff-nav-item">✅ Check-in</a>
+        <a href="/Staff/SuCo" class="staff-nav-item">⚠️ Báo sự cố</a>
+        <a href="/Staff/ChotCa" class="staff-nav-item active">💰 Chốt ca</a>
+    </div>
+</div>
+
+<div class="container py-4">
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">✅ @TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">❌ @TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    }
+
+    <div class="row g-4">
+
+        <!-- CỘT TRÁI: Tổng kết ca hôm nay -->
+        <div class="col-lg-7">
+            <div class="sec-head" style="color:var(--green)">
+                📊 TỔNG KẾT CA TIẾP THEO — @DateTime.Now.ToString("dd/MM/yyyy")
+                @if (soDotDaChot > 0)
+                {
+                    <span style="color:var(--muted2);font-weight:600;margin-left:8px">(Đã chốt @soDotDaChot đợt hôm nay)</span>
+                }
+            </div>
+
+            @if (soDotDaChot > 0)
+            {
+                <div class="section-card p-3 mb-3" style="border-left:3px solid var(--green);background:rgba(40,167,69,.05)">
+                    <div class="sec-head" style="color:var(--green);margin-bottom:8px">✅ CÁC ĐỢT ĐÃ CHỐT HÔM NAY</div>
+                    @foreach (var (dot, idx) in daChotHomNay.Select((d, i) => (d, i + 1)))
+                    {
+                        var clColor = dot.ChenhLech == 0 ? "var(--green)" : (dot.ChenhLech > 0 ? "#ffc107" : "#dc3545");
+                        var clText  = dot.ChenhLech == 0 ? "khớp" : (dot.ChenhLech > 0 ? $"+{dot.ChenhLech:N0}đ" : $"{dot.ChenhLech:N0}đ");
+                        <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px dashed var(--border);flex-wrap:wrap;gap:6px">
+                            <span>
+                                <strong>Đợt @idx</strong>
+                                <span style="color:var(--muted)"> — chốt lúc @dot.ThoiGianChot.ToString("HH:mm")</span>
+                            </span>
+                            <span style="text-align:right">
+                                @dot.SoDonHoanThanh đơn
+                                @if (dot.SoDonNoShow > 0) { <span style="color:#ffc107"> + @dot.SoDonNoShow no-show</span> }
+                                — DT <strong>@dot.DoanhThuCa.ToString("N0")đ</strong>
+                                @if (dot.DoanhThuPhatCoc > 0) { <span style="color:#ffc107" title="Trong đó phạt cọc"> (₊@dot.DoanhThuPhatCoc.ToString("N0")đ phạt)</span> }
+                                — <span style="color:@clColor;font-weight:600">@clText</span>
+                            </span>
+                        </div>
+                    }
+                </div>
+            }
+
+            <!-- KPI số đơn -->
+            <div class="row g-3 mb-3">
+                <div class="col">
+                    <div class="staff-kpi" style="border-color:var(--green)">
+                        <div class="num" style="color:var(--green)">@tongKet!.SoDonHoanThanh</div>
+                        <div class="lbl">Đã check-out</div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="staff-kpi" style="border-color:#6c757d">
+                        <div class="num" style="color:#6c757d">@tongKet.SoDonNoShow</div>
+                        <div class="lbl">No-show</div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="staff-kpi" style="border-color:#f39c12">
+                        <div class="num" style="color:#f39c12">@tongKet.SoDonSuCo</div>
+                        <div class="lbl">Sự cố</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chi tiết tài chính -->
+            <div class="section-card p-4">
+                <div class="sec-head" style="color:var(--muted)">CHI TIẾT TÀI CHÍNH</div>
+                <div style="font-size:13.5px">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span style="color:var(--muted2)">Doanh thu ca (sân + dịch vụ + phạt cọc)</span>
+                        <span style="font-weight:600">@tongKet.DoanhThuCa.ToString("N0")đ</span>
+                    </div>
+                    @if (tongKet.DoanhThuPhatCoc > 0)
+                    {
+                        <div class="d-flex justify-content-between mb-2" style="padding-left:14px;font-size:12.5px">
+                            <span style="color:var(--muted)">↳ Trong đó: <strong>phạt cọc No-show</strong> (@tongKet.SoDonNoShow đơn)</span>
+                            <span style="color:#ffc107">+@tongKet.DoanhThuPhatCoc.ToString("N0")đ</span>
+                        </div>
+                    }
+                    <div class="d-flex justify-content-between mb-2">
+                        <span style="color:var(--muted2)">Đã thanh toán online (cọc khách trả trước)</span>
+                        <span style="color:#6caee0">−@tongKet.TongCocDaThu.ToString("N0")đ</span>
+                    </div>
+                    <div class="d-flex justify-content-between" style="padding-top:10px;border-top:1px solid var(--border)">
+                        <span style="font-weight:700">Tiền mặt hệ thống kỳ vọng</span>
+                        <span style="font-weight:700;color:var(--green);font-size:15px">@tongKet.TienMatHeThong.ToString("N0")đ</span>
+                    </div>
+                    @if (tongKet.DoanhThuPhatCoc > 0)
+                    {
+                        <div style="margin-top:10px;padding:8px 12px;background:rgba(255,193,7,.08);border-left:3px solid #ffc107;border-radius:4px;font-size:12px;color:var(--muted)">
+                            💡 Cọc No-show đã thu online từ trước nên <strong>không cộng vào tiền mặt cần thu</strong>, nhưng vẫn ghi nhận vào doanh thu ca để Owner phân chia hoa hồng.
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Form khai báo: chỉ hiện khi có nghiệp vụ MỚI kể từ lần chốt trước -->
+            @if (coDeltaMoi)
+            {
+                <div class="section-card p-4 mt-3" style="border:1px solid var(--green)">
+                    <div class="sec-head" style="color:var(--green)">💰 KHAI BÁO TIỀN MẶT THỰC THU</div>
+                    <form method="post" action="/Staff/XacNhanChotCa" id="formChotCa"
+                          onsubmit="return chuanBiSubmit() && confirm('Xác nhận chốt ca? Sau khi chốt không thể sửa.')">
+
+                        <div class="mb-3">
+                            <label class="form-label" style="font-size:12px;color:var(--muted)">SỐ TIỀN MẶT THỰC TẾ THU ĐƯỢC TẠI QUẦY</label>
+
+                            <!-- Input hiển thị format có dấu chấm -->
+                            <div class="money-input-wrap">
+                                <input type="text" id="tienMatDisplay" inputmode="numeric"
+                                       autocomplete="off" required
+                                       value="@tongKet.TienMatHeThong.ToString("N0").Replace(",", ".")"
+                                       class="money-input" />
+                                <span class="money-suffix">đ</span>
+                            </div>
+
+                            <!-- Hidden field gửi số thật về backend -->
+                            <input type="hidden" name="tienMatThucThu" id="tienMatValue" value="@tongKet.TienMatHeThong" />
+
+                            <!-- Hiển thị bằng chữ -->
+                            <div id="tienMatChu" class="money-spelled">= …</div>
+
+                            <!-- Nút mệnh giá nhanh -->
+                            <div class="money-quick">
+                                <button type="button" class="qbtn" onclick="them(10000)">+10K</button>
+                                <button type="button" class="qbtn" onclick="them(50000)">+50K</button>
+                                <button type="button" class="qbtn" onclick="them(100000)">+100K</button>
+                                <button type="button" class="qbtn" onclick="them(500000)">+500K</button>
+                                <button type="button" class="qbtn qbtn-tr" onclick="them(1000000)">+1tr</button>
+                                <button type="button" class="qbtn qbtn-clear" onclick="dat(0)">↺ Xóa</button>
+                                <button type="button" class="qbtn qbtn-suggest" onclick="dat(@tongKet.TienMatHeThong)" title="Lấy số kỳ vọng từ hệ thống">💡 Gợi ý</button>
+                            </div>
+
+                            <div style="font-size:11px;color:var(--muted);margin-top:8px">
+                                💡 Đếm tổng tiền mặt trong két, nhập vào đây để đối chiếu
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" style="font-size:12px;color:var(--muted)">GHI CHÚ (tuỳ chọn)</label>
+                            <textarea name="ghiChu" rows="2"
+                                      class="form-control"
+                                      placeholder="VD: Khách BK-0003 thanh toán bằng chuyển khoản, không tính vào tiền mặt..."
+                                      style="background:var(--bg3);border-color:var(--border);color:white;font-size:13px"></textarea>
+                        </div>
+
+                        <button type="submit" class="pill pill-checkout"
+                                style="width:100%;justify-content:center;padding:14px;font-size:15px;font-weight:700">
+                            <span class="ico">🔒</span><span>Chốt ca — Không thể sửa sau khi chốt</span>
+                        </button>
+                    </form>
+                </div>
+
+                <style>
+                    .money-input-wrap {
+                        position:relative; display:flex; align-items:center;
+                        background:var(--bg3); border:2px solid var(--border);
+                        border-radius:10px; padding:6px 14px;
+                        transition:border-color .15s;
+                    }
+                    .money-input-wrap:focus-within { border-color:var(--green); box-shadow:0 0 0 3px rgba(40,167,69,.15); }
+                    .money-input {
+                        flex:1; background:transparent; border:0; outline:0;
+                        color:#fff; font-family:'Courier New', monospace;
+                        font-size:2.2rem; font-weight:700; text-align:right;
+                        padding:6px 0; letter-spacing:1px;
+                    }
+                    .money-suffix { color:var(--green); font-size:1.5rem; font-weight:700; margin-left:8px; }
+                    .money-spelled {
+                        margin-top:8px; padding:8px 14px;
+                        background:rgba(40,167,69,.08); border-radius:8px;
+                        color:var(--green); font-size:13px; font-style:italic;
+                        text-align:center; min-height:32px;
+                    }
+                    .money-quick { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+                    .qbtn {
+                        padding:6px 12px; border-radius:18px;
+                        background:var(--bg2); border:1px solid var(--border);
+                        color:var(--ink); cursor:pointer; font-size:12px; font-weight:600;
+                        transition:all .15s;
+                    }
+                    .qbtn:hover { transform:translateY(-1px); border-color:var(--green); color:var(--green); }
+                    .qbtn-tr { background:linear-gradient(135deg, rgba(40,167,69,.15), rgba(40,167,69,.05)); border-color:var(--green); color:var(--green); }
+                    .qbtn-clear { background:linear-gradient(135deg, rgba(220,53,69,.1), rgba(220,53,69,.02)); border-color:#dc3545; color:#dc3545; }
+                    .qbtn-clear:hover { border-color:#dc3545; color:#dc3545; }
+                    .qbtn-suggest { background:linear-gradient(135deg, rgba(255,193,7,.15), rgba(255,193,7,.05)); border-color:#ffc107; color:#ffc107; margin-left:auto; }
+                    .qbtn-suggest:hover { border-color:#ffc107; color:#ffc107; }
+                </style>
+
+                <script>
+                    (function() {
+                        const display = document.getElementById('tienMatDisplay');
+                        const hidden = document.getElementById('tienMatValue');
+                        const spelled = document.getElementById('tienMatChu');
+
+                        function format(n) {
+                            return n.toLocaleString('vi-VN').replace(/,/g, '.');
+                        }
+                        function parseNum(s) {
+                            return parseInt(String(s).replace(/\D/g, ''), 10) || 0;
+                        }
+                        // Đọc tiền VN sang chữ rút gọn (tỷ/triệu/nghìn)
+                        function docTien(n) {
+                            if (n === 0) return '0 đồng';
+                            const parts = [];
+                            const ty = Math.floor(n / 1e9); if (ty) parts.push(ty + ' tỷ');
+                            n %= 1e9;
+                            const tr = Math.floor(n / 1e6); if (tr) parts.push(tr + ' triệu');
+                            n %= 1e6;
+                            const ng = Math.floor(n / 1e3); if (ng) parts.push(ng + ' nghìn');
+                            n %= 1e3;
+                            if (n) parts.push(n + ' đồng');
+                            else parts.push('đồng');
+                            return parts.join(' ');
+                        }
+                        function veLai(n) {
+                            hidden.value = n;
+                            display.value = n === 0 ? '' : format(n);
+                            spelled.textContent = '= ' + docTien(n);
+                        }
+                        window.them = function(d) {
+                            const cur = parseNum(hidden.value);
+                            veLai(Math.max(0, cur + d));
+                        };
+                        window.dat = function(n) { veLai(n); };
+                        window.chuanBiSubmit = function() {
+                            const n = parseNum(display.value);
+                            if (n < 0) { alert('Số tiền không hợp lệ'); return false; }
+                            hidden.value = n;
+                            return true;
+                        };
+
+                        display.addEventListener('input', function(e) {
+                            const cur = parseNum(e.target.value);
+                            hidden.value = cur;
+                            const formatted = cur === 0 ? '' : format(cur);
+                            // Giữ caret ở cuối khi gõ
+                            display.value = formatted;
+                            spelled.textContent = '= ' + docTien(cur);
+                        });
+
+                        // Khởi tạo lần đầu — vẽ chữ
+                        spelled.textContent = '= ' + docTien(parseNum(hidden.value));
+                    })();
+                </script>
+            }
+            else
+            {
+                <!-- Không có nghiệp vụ mới — chờ check-out đơn mới -->
+                <div class="section-card p-4 mt-3" style="text-align:center;border-style:dashed">
+                    <div style="font-size:2.4rem;margin-bottom:8px">⏳</div>
+                    <div style="font-weight:700;font-size:15px;margin-bottom:6px">Chưa có nghiệp vụ mới</div>
+                    <div style="color:var(--muted);font-size:13px;line-height:1.6">
+                        @if (soDotDaChot > 0)
+                        {
+                            <span>
+                                Bạn đã chốt <strong>@soDotDaChot đợt</strong> hôm nay.
+                                Hệ thống sẽ tự động cộng dồn các đơn check-out, no-show, sự cố mới
+                                và mở form khai báo tiền mặt cho ca tiếp theo khi có dữ liệu.
+                            </span>
+                        }
+                        else
+                        {
+                            <span>
+                                Chưa có đơn nào được check-out trong ca này.
+                                Hoàn tất check-out cho khách rồi quay lại đây để khai báo tiền mặt.
+                            </span>
+                        }
+                    </div>
+                    <a href="/Staff" class="pill pill-checkin mt-3" style="margin-top:14px;padding:10px 22px">
+                        <span class="ico">📋</span><span>Về Dashboard</span>
+                    </a>
+                </div>
+            }
+        </div>
+
+        <!-- CỘT PHẢI: Lịch sử chốt ca -->
+        <div class="col-lg-5">
+            <div class="sec-head" style="color:var(--muted)">📋 LỊCH SỬ CHỐT CA — 10 ngày gần nhất</div>
+
+            @if (!lichSu.Any())
+            {
+                <div class="staff-card sc-neutral" style="text-align:center;padding:30px">
+                    <div style="font-size:2rem;margin-bottom:8px">📂</div>
+                    <div style="color:var(--muted);font-size:13px">Chưa có lịch sử chốt ca</div>
+                </div>
+            }
+
+            @foreach (var ca in lichSu)
+            {
+                var color = ca.ChenhLech == 0 ? "var(--green)" : (ca.ChenhLech < 0 ? "#dc3545" : "#f39c12");
+                <div class="staff-card sc-neutral" style="border-left:3px solid @color">
+                    <div class="sc-info">
+                        <div style="display:flex;align-items:center;gap:10px">
+                            <strong class="sc-title">@ca.NgayCa.ToString("dd/MM/yyyy")</strong>
+                            <span class="sc-time">@ca.ThoiGianChot.ToString("HH:mm")</span>
+                        </div>
+                        <div class="sc-meta">
+                            @ca.SoDonHoanThanh đơn —
+                            DT: <span class="sc-mcode">@ca.DoanhThuCa.ToString("N0")đ</span> —
+                            TM: @ca.TienMatThucThu.ToString("N0")đ
+                        </div>
+                    </div>
+                    <div style="text-align:right">
+                        <div style="font-family:var(--ff-h);font-size:1.2rem;color:@color">
+                            @(ca.ChenhLech > 0 ? "+" : "")@ca.ChenhLech.ToString("N0")đ
+                        </div>
+                        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Chênh lệch</div>
+                    </div>
+                </div>
+            }
+        </div>
+
+    </div>
+</div>
+
+@await Html.PartialAsync("_StaffVoice")

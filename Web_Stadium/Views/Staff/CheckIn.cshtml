@@ -1,0 +1,240 @@
+﻿@{
+    ViewData["Title"] = "Check-in";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var ketQua = ViewBag.KetQua as Web_Stadium.EFCore.DatSan;
+    var donChoCheckIn = ViewBag.DonChoCheckIn as List<Web_Stadium.EFCore.DatSan> ?? new();
+    var now = DateTime.Now;
+
+    string ConCachBaoLau(Web_Stadium.EFCore.DatSan d)
+    {
+        var t = d.KhungGio?.GioBatDau ?? TimeOnly.MinValue;
+        var gio = d.NgayThiDau.Date.Add(t.ToTimeSpan());
+        var diff = gio - now;
+        if (diff.TotalMinutes < -15) return "trễ " + Math.Abs((int)diff.TotalMinutes) + " phút";
+        if (diff.TotalMinutes < 0) return "đang đến";
+        if (diff.TotalMinutes < 60) return "trong " + (int)diff.TotalMinutes + " phút";
+        return "trong " + (int)diff.TotalHours + " tiếng";
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/staff.css" asp-append-version="true" />
+}
+
+<div style="background:var(--bg2);padding:100px 0 36px;border-bottom:1px solid var(--border)">
+    <div class="container">
+        <div class="section-label">Staff — Nghiệp vụ</div>
+        <h1 style="font-style:italic;line-height:0.9">CHECK-IN<br><span class="text-green">XÁC NHẬN KHÁCH ĐẾN SÂN</span></h1>
+    </div>
+</div>
+
+<div class="staff-topnav">
+    <div class="container">
+        <a href="/Staff" class="staff-nav-item">📋 Ca trực</a>
+        <a href="/Staff/CheckIn" class="staff-nav-item active">✅ Check-in</a>
+        <a href="/Staff/SuCo" class="staff-nav-item">⚠️ Báo sự cố</a>
+        <a href="/Staff/ChotCa" class="staff-nav-item">💰 Chốt ca</a>
+    </div>
+</div>
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show">✅ @TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show">❌ @TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+            }
+
+            <!-- DANH SÁCH ĐƠN CHỜ CHECK-IN HÔM NAY — bấm 1 phát -->
+            @if (donChoCheckIn.Any())
+            {
+                <div class="sec-head" style="color:var(--green)">🟢 ĐƠN CHỜ CHECK-IN HÔM NAY (@donChoCheckIn.Count)</div>
+                <div class="ci-quick-list mb-4">
+                    @foreach (var don in donChoCheckIn)
+                    {
+                        var gioBatDau = don.NgayThiDau.Date.Add(don.KhungGio.GioBatDau.ToTimeSpan());
+                        var laTre = gioBatDau < now.AddMinutes(-15);
+                        <div class="ci-card @(laTre ? "ci-late" : "")">
+                            <div class="ci-time">
+                                <div class="ci-hh">@don.KhungGio?.GioBatDau.ToString(@"HH\:mm")</div>
+                                <div class="ci-dur">@don.KhungGio?.GioKetThuc.ToString(@"HH\:mm")</div>
+                            </div>
+                            <div class="ci-info">
+                                <div class="ci-khach">@don.User?.HoTen</div>
+                                <div class="ci-meta">
+                                    <code style="color:var(--green)">@don.MaXacNhan</code>
+                                    @if (!string.IsNullOrEmpty(don.User?.SoDienThoai))
+                                    {
+                                        <span> · 📞 @don.User.SoDienThoai</span>
+                                    }
+                                    <span> · @don.KhungGio?.SanBong?.TenSan</span>
+                                </div>
+                                <div class="ci-status @(laTre ? "ci-status-late" : "")">
+                                    @if (laTre) { <span>⏰ @ConCachBaoLau(don)</span> }
+                                    else { <span>⏱️ @ConCachBaoLau(don)</span> }
+                                    · Cọc: <strong style="color:var(--green)">@don.TienCoc.ToString("N0")đ</strong>
+                                </div>
+                            </div>
+                            <form method="post" action="/Staff/ThucHienCheckIn" class="pill-form"
+                                  onsubmit="return confirm('Check-in cho @don.User?.HoTen?')">
+                                <input type="hidden" name="datSanId" value="@don.Id" />
+                                <button type="submit" class="pill pill-checkin">
+                                    <span class="ico">✅</span><span>Check-in</span>
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
+                <style>
+                    .ci-quick-list { display:flex; flex-direction:column; gap:8px; }
+                    .ci-card {
+                        display:flex; align-items:center; gap:14px;
+                        padding:12px 14px; border-radius:10px;
+                        border:1px solid var(--border); background:var(--bg2);
+                        transition: transform .12s, border-color .12s;
+                    }
+                    .ci-card:hover { transform:translateY(-1px); border-color:var(--green); }
+                    .ci-card.ci-late { border-color:#dc3545;
+                        background:linear-gradient(135deg, rgba(220,53,69,.08), rgba(220,53,69,.02)); }
+                    .ci-time {
+                        flex-shrink:0; text-align:center; min-width:60px;
+                        padding-right:14px; border-right:1px dashed var(--border);
+                        font-family:var(--ff-h);
+                    }
+                    .ci-hh { font-size:1.3rem; line-height:1; color:var(--green); }
+                    .ci-dur { font-size:11px; color:var(--muted); margin-top:2px; }
+                    .ci-info { flex:1; min-width:0; }
+                    .ci-khach { font-weight:600; font-size:14px; }
+                    .ci-meta { font-size:12px; color:var(--muted2); margin-top:2px; }
+                    .ci-status { font-size:11.5px; color:var(--muted); margin-top:3px; }
+                    .ci-status-late { color:#dc3545; font-weight:600; }
+                </style>
+            }
+            else
+            {
+                <div class="section-card p-4 mb-4 text-center" style="color:var(--muted)">
+                    ✅ Không có đơn nào chờ check-in hôm nay
+                </div>
+            }
+
+            <!-- Form tra cứu thủ công (cho khách đặt lâu / quá cũ) -->
+            <div class="section-card p-4 mb-4">
+                <div class="sec-head">🔍 TRA CỨU ĐƠN BẰNG MÃ / SĐT</div>
+                <form method="get" action="/Staff/CheckIn">
+                    <div style="display:flex;gap:8px">
+                        <input type="text" name="tuKhoa"
+                               value="@ViewBag.TuKhoa"
+                               class="form-control"
+                               placeholder="Mã xác nhận hoặc số điện thoại khách..."
+                               style="background:var(--bg3);border-color:var(--border);color:white;font-size:14px" />
+                        <button type="submit" class="pill pill-info" style="padding:8px 18px">
+                            <span class="ico">🔍</span><span>Tìm</span>
+                        </button>
+                    </div>
+                </form>
+                <div style="font-size:12px;color:var(--muted);margin-top:8px">
+                    💡 Dùng cho khách đặt sân nhưng không thấy trong danh sách trên (ví dụ: ngày khác)
+                </div>
+            </div>
+
+            <!-- Kết quả tra cứu -->
+            @if (ViewBag.TuKhoa != null && ketQua == null)
+            {
+                <div class="section-card p-4 text-center" style="border:1px solid #e74c3c">
+                    <div style="font-size:2rem;margin-bottom:8px">🔍</div>
+                    <div style="color:#e74c3c;font-weight:600">@ViewBag.ThongBao</div>
+                </div>
+            }
+
+            @if (ketQua != null)
+            {
+                var statusColor = ketQua.TrangThai switch
+                {
+                    "DaXacNhan" => "var(--green)",
+                    "DangSuDung" => "#8E44AD",
+                    "HoanThanh" => "var(--muted)",
+                    "DaHuy" => "#e74c3c",
+                    _ => "var(--muted)"
+                };
+
+                <div class="section-card p-0 overflow-hidden" style="border:1px solid var(--green)">
+                    <!-- Header -->
+                    <div style="background:rgba(30,215,96,0.08);padding:16px 20px;display:flex;justify-content:space-between;align-items:center">
+                        <div>
+                            <div style="font-family:var(--ff-h);font-size:16px">@ketQua.KhungGio?.SanBong?.TenSan</div>
+                            <div style="font-size:13px;color:var(--muted)">
+                                @ketQua.KhungGio?.GioBatDau.ToString(@"HH\:mm") – @ketQua.KhungGio?.GioKetThuc.ToString(@"HH\:mm")
+                                | @ketQua.NgayThiDau.ToString("dd/MM/yyyy")
+                            </div>
+                        </div>
+                        <span style="color:@statusColor;font-weight:700;font-size:13px">@ketQua.TrangThai</span>
+                    </div>
+
+                    <!-- Thông tin khách -->
+                    <div style="padding:16px 20px;border-bottom:1px solid var(--border)">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px">
+                            <div><span style="color:var(--muted)">Khách hàng:</span><br /><strong>@ketQua.User?.HoTen</strong></div>
+                            <div><span style="color:var(--muted)">SĐT:</span><br /><strong>@ketQua.User?.SoDienThoai</strong></div>
+                            <div><span style="color:var(--muted)">Mã đơn:</span><br /><code style="color:var(--green);font-size:14px">@ketQua.MaXacNhan</code></div>
+                            <div><span style="color:var(--muted)">Tiền cọc đã trả:</span><br /><strong style="color:var(--green)">@ketQua.TienCoc.ToString("N0")đ</strong></div>
+                        </div>
+                    </div>
+
+                    <!-- Dịch vụ đặt trước -->
+                    @if (ketQua.DatSanDichVus?.Any() == true)
+                    {
+                        <div style="padding:12px 20px;border-bottom:1px solid var(--border);background:rgba(0,0,0,0.15)">
+                            <div style="font-size:11px;color:var(--muted);margin-bottom:8px">DỊCH VỤ ĐẶT TRƯỚC</div>
+                            @foreach (var dv in ketQua.DatSanDichVus)
+                            {
+                                <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+                                    <span>@dv.DichVu?.TenDichVu × @dv.SoLuong</span>
+                                    <span style="color:var(--green)">@((dv.DichVu?.Gia ?? 0) * dv.SoLuong).ToString("N0")đ</span>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <!-- Hành động -->
+                    <div style="padding:16px 20px">
+                        @if (ketQua.TrangThai == "DaXacNhan")
+                        {
+                            <form method="post" action="/Staff/ThucHienCheckIn" class="pill-form" style="width:100%">
+                                <input type="hidden" name="datSanId" value="@ketQua.Id" />
+                                <button type="submit" class="pill pill-checkin" style="width:100%;justify-content:center;padding:12px"
+                                        onclick="return confirm('Xác nhận check-in cho @ketQua.User?.HoTen?')">
+                                    <span class="ico">✅</span><span>Xác nhận Check-in — Chuyển sang Đang sử dụng</span>
+                                </button>
+                            </form>
+                        }
+                        else if (ketQua.TrangThai == "DangSuDung")
+                        {
+                            <div class="pill-group" style="justify-content:stretch">
+                                <a href="/Staff/POS/@ketQua.Id" class="pill pill-pos" style="flex:1;justify-content:center">
+                                    <span class="ico">🛒</span><span>POS mini</span>
+                                </a>
+                                <a href="/Staff/CheckOut/@ketQua.Id" class="pill pill-checkout" style="flex:1;justify-content:center">
+                                    <span class="ico">✓</span><span>Check-out</span>
+                                </a>
+                            </div>
+                        }
+                        else
+                        {
+                            <div style="text-align:center;color:var(--muted);font-size:13px">
+                                Đơn này ở trạng thái <strong>@ketQua.TrangThai</strong> — không thể thao tác
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+        </div>
+    </div>
+</div>
+
+@await Html.PartialAsync("_StaffVoice")

@@ -1,0 +1,262 @@
+@model Web_Stadium.EFCore.DatSan
+@{
+    ViewData["Title"] = "POS Mini";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var danhSachDV = ViewBag.DanhSachDichVu as List<Web_Stadium.EFCore.DichVu> ?? new();
+    var tongDichVu = Model.DatSanDichVus?.Sum(x => (x.DichVu?.Gia ?? 0) * x.SoLuong) ?? 0;
+    var tongTatCa = (Model.KhungGio?.Gia ?? 0) + tongDichVu;
+    var conLai = tongTatCa - Model.TienCoc;
+
+    // Map icon emoji theo loại dịch vụ — gợi nhớ trực quan
+    string IconFor(string name)
+    {
+        var n = (name ?? "").ToLower();
+        if (n.Contains("nuoc suoi") || n.Contains("nước suối")) return "💧";
+        if (n.Contains("tang luc") || n.Contains("tăng lực")) return "⚡";
+        if (n.Contains("ao") || n.Contains("áo")) return "👕";
+        if (n.Contains("khan") || n.Contains("khăn")) return "🧻";
+        if (n.Contains("bong") || n.Contains("bóng")) return "⚽";
+        if (n.Contains("trong tai") || n.Contains("trọng tài")) return "🟨";
+        if (n.Contains("mi") || n.Contains("mì")) return "🍜";
+        if (n.Contains("nuoc") || n.Contains("nước")) return "🥤";
+        return "🛒";
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/staff.css" asp-append-version="true" />
+    <style>
+        /* === POS — Grid card dịch vụ kiểu tile === */
+        .pos-grid {
+            display:grid; gap:12px;
+            grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));
+        }
+        .pos-tile {
+            background:var(--bg2); border:1px solid var(--border);
+            border-radius:12px; padding:14px;
+            display:flex; flex-direction:column; gap:8px;
+            transition:transform .15s, border-color .15s, box-shadow .15s;
+            position:relative; overflow:hidden;
+        }
+        .pos-tile:hover {
+            transform:translateY(-2px);
+            border-color:var(--green);
+            box-shadow:0 8px 24px -8px rgba(40,167,69,.25);
+        }
+        .pos-tile.low-stock { border-color:#e74c3c; }
+        .pos-tile.low-stock::after {
+            content:"⚠ SẮP HẾT";
+            position:absolute; top:6px; right:6px;
+            background:#e74c3c; color:#fff;
+            font-size:9px; font-weight:700;
+            padding:2px 6px; border-radius:8px;
+            letter-spacing:.5px;
+        }
+        .pos-ico {
+            font-size:2rem; line-height:1;
+            text-align:center; margin-bottom:2px;
+        }
+        .pos-name {
+            font-weight:600; font-size:14px;
+            text-align:center; min-height:34px;
+            display:flex; align-items:center; justify-content:center;
+        }
+        .pos-price {
+            text-align:center; color:var(--green);
+            font-size:15px; font-weight:700;
+            font-family:var(--ff-h);
+        }
+        .pos-stock {
+            text-align:center; font-size:11px; color:var(--muted);
+        }
+        .pos-stock .low { color:#e74c3c; font-weight:600; }
+        .pos-add-form {
+            display:flex; gap:6px; align-items:center; margin-top:auto;
+        }
+        .pos-qty {
+            width:50px; padding:6px 8px;
+            background:var(--bg3); border:1px solid var(--border);
+            color:#fff; border-radius:8px; font-size:13px;
+            text-align:center; font-weight:600;
+        }
+        .pos-qty:focus { outline:none; border-color:var(--green); }
+
+        /* Cart panel — sticky */
+        .pos-cart {
+            position:sticky; top:80px;
+            background:var(--bg2); border:1px solid var(--border);
+            border-radius:12px; padding:18px;
+        }
+        .pos-cart-head {
+            display:flex; justify-content:space-between; align-items:center;
+            padding-bottom:12px; margin-bottom:12px;
+            border-bottom:1px dashed var(--border);
+        }
+        .pos-cart-title { font-weight:700; font-size:14px; }
+        .pos-cart-badge {
+            background:var(--green); color:#fff;
+            padding:2px 10px; border-radius:10px;
+            font-size:11px; font-weight:700;
+        }
+        .pos-row {
+            display:flex; justify-content:space-between;
+            font-size:13px; padding:5px 0;
+        }
+        .pos-row.muted { color:var(--muted2); }
+        .pos-row.total {
+            padding-top:10px; margin-top:6px;
+            border-top:1px solid var(--border);
+            font-size:15px; font-weight:700;
+        }
+        .pos-row.cash {
+            padding-top:10px; margin-top:8px;
+            border-top:2px solid var(--green);
+            font-size:18px; font-weight:800; color:var(--green);
+        }
+        .pos-empty {
+            text-align:center; padding:20px;
+            color:var(--muted); font-size:13px;
+        }
+    </style>
+}
+
+<div style="background:var(--bg2);padding:100px 0 36px;border-bottom:1px solid var(--border)">
+    <div class="container">
+        <div class="section-label">Staff — POS Mini</div>
+        <h1 style="font-style:italic;line-height:0.9">BÁN HÀNG<br><span class="text-green">TẠI QUẦY</span></h1>
+        <p style="color:var(--muted)">
+            Đơn <code style="color:var(--green)">@Model.MaXacNhan</code>
+            — Khách <strong>@Model.User?.HoTen</strong>
+            — Sân <strong>@Model.KhungGio?.SanBong?.TenSan</strong>
+        </p>
+    </div>
+</div>
+
+<div class="staff-topnav">
+    <div class="container">
+        <a href="/Staff" class="staff-nav-item">← Ca trực</a>
+        <a href="/Staff/POS/@Model.Id" class="staff-nav-item active">🛒 POS</a>
+        <a href="/Staff/CheckOut/@Model.Id" class="staff-nav-item">✓ Check-out</a>
+    </div>
+</div>
+
+<div class="container py-4">
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">✅ @TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">❌ @TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    }
+
+    <div class="row g-4">
+
+        <!-- CỘT TRÁI: Grid dịch vụ -->
+        <div class="col-lg-8">
+            <div class="sec-head" style="color:var(--green)">
+                🛒 DANH MỤC DỊCH VỤ — @danhSachDV.Count(d => d.TonKho > 0) MẶT HÀNG CÒN HÀNG
+            </div>
+
+            @if (!danhSachDV.Any())
+            {
+                <div class="section-card p-4 text-center" style="color:var(--muted)">
+                    <div style="font-size:2rem;margin-bottom:8px">📦</div>
+                    Không có dịch vụ nào trong kho. Liên hệ Owner để cập nhật tồn kho.
+                </div>
+            }
+            else
+            {
+                <div class="pos-grid">
+                    @foreach (var dv in danhSachDV.OrderBy(d => d.Gia))
+                    {
+                        var lowStock = dv.TonKho < 5;
+                        <div class="pos-tile @(lowStock ? "low-stock" : "")">
+                            <div class="pos-ico">@IconFor(dv.TenDichVu)</div>
+                            <div class="pos-name">@dv.TenDichVu</div>
+                            <div class="pos-price">@dv.Gia.ToString("N0")đ</div>
+                            <div class="pos-stock">
+                                Còn <span class="@(lowStock ? "low" : "")">@dv.TonKho</span> @(dv.TonKho < 2 ? "(sắp hết)" : "")
+                            </div>
+                            <form method="post" action="/Staff/ThemDichVuPOS" class="pos-add-form">
+                                <input type="hidden" name="datSanId" value="@Model.Id" />
+                                <input type="hidden" name="dichVuId" value="@dv.Id" />
+                                <input type="number" name="soLuong" value="1" min="1" max="@dv.TonKho" class="pos-qty" />
+                                <button type="submit" class="pill pill-pos" style="flex:1;justify-content:center" @(dv.TonKho == 0 ? "disabled" : "")>
+                                    <span class="ico">＋</span><span>Thêm</span>
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- CỘT PHẢI: Giỏ hàng + Tổng kết -->
+        <div class="col-lg-4">
+            <div class="pos-cart">
+                <div class="pos-cart-head">
+                    <span class="pos-cart-title">🧾 Đơn hàng hiện tại</span>
+                    <span class="pos-cart-badge">@(Model.DatSanDichVus?.Count ?? 0) món</span>
+                </div>
+
+                <!-- Tiền sân -->
+                <div class="pos-row">
+                    <span class="muted">
+                        🏟️ Tiền sân
+                        <small style="display:block;margin-left:18px">
+                            @Model.KhungGio?.GioBatDau.ToString(@"HH\:mm") – @Model.KhungGio?.GioKetThuc.ToString(@"HH\:mm")
+                        </small>
+                    </span>
+                    <span style="font-weight:600">@(Model.KhungGio?.Gia.ToString("N0") ?? "0")đ</span>
+                </div>
+
+                <!-- Dịch vụ đã thêm -->
+                @if (Model.DatSanDichVus?.Any() == true)
+                {
+                    <div style="padding-top:8px;margin-top:6px;border-top:1px dashed var(--border)">
+                        @foreach (var x in Model.DatSanDichVus)
+                        {
+                            <div class="pos-row muted">
+                                <span>@IconFor(x.DichVu?.TenDichVu ?? "") @x.DichVu?.TenDichVu × <strong>@x.SoLuong</strong></span>
+                                <span>@(((x.DichVu?.Gia ?? 0) * x.SoLuong).ToString("N0"))đ</span>
+                            </div>
+                        }
+                        <div class="pos-row" style="padding-top:8px;margin-top:4px;border-top:1px dashed var(--border)">
+                            <span style="color:var(--muted)">Tổng dịch vụ</span>
+                            <span style="font-weight:600">@tongDichVu.ToString("N0")đ</span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="pos-empty">
+                        💡 Click "+ Thêm" để thêm dịch vụ vào đơn
+                    </div>
+                }
+
+                <div class="pos-row total">
+                    <span>TỔNG CỘNG</span>
+                    <span>@tongTatCa.ToString("N0")đ</span>
+                </div>
+                <div class="pos-row muted">
+                    <span>Đã cọc online</span>
+                    <span style="color:#6caee0">−@Model.TienCoc.ToString("N0")đ</span>
+                </div>
+                <div class="pos-row cash">
+                    <span>CÒN PHẢI THU</span>
+                    <span>@conLai.ToString("N0")đ</span>
+                </div>
+
+                <a href="/Staff/CheckOut/@Model.Id"
+                   class="pill pill-checkout mt-3"
+                   style="width:100%;justify-content:center;padding:14px;font-size:14px;font-weight:700">
+                    <span class="ico">✓</span><span>Tiến hành Check-out</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@await Html.PartialAsync("_StaffVoice")

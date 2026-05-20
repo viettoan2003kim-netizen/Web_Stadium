@@ -1,0 +1,32 @@
+@* Partial: Voice Command UI cho Staff — chèn vào cuối các view Staff *@
+
+<!-- Mic FAB -->
+<button id="sv-fab" type="button" title="Bật/tắt voice command (Web Speech API)">
+    <span class="sv-fab-icon">🎤</span>
+    <span class="sv-fab-pulse"></span>
+</button>
+
+<!-- Live transcript bubble -->
+<div id="sv-transcript" class="sv-transcript"></div>
+
+<!-- Flash notification -->
+<div id="sv-flash" class="sv-flash"></div>
+
+<!-- Confirm modal -->
+<div id="sv-modal" class="sv-modal" data-open="0">
+    <div class="sv-modal-card">
+        <div id="sv-modal-title" class="sv-modal-title"></div>
+        <div id="sv-modal-sub"   class="sv-modal-sub"></div>
+        <div class="sv-modal-actions">
+            <button id="sv-modal-no"  type="button" class="pill pill-noshow">
+                <span class="ico">✕</span><span>Không</span>
+            </button>
+            <button id="sv-modal-yes" type="button" class="pill pill-checkin">
+                <span class="ico">✓</span><span>Có (xác nhận)</span>
+            </button>
+        </div>
+        <div class="sv-modal-hint">💡 Bạn cũng có thể <b>nói "Có"</b> hoặc <b>"Không"</b></div>
+    </div>
+</div>
+
+<script src="~/js/staff-voice.js" asp-append-version="true"></script>
